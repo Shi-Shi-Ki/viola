@@ -1,0 +1,5 @@
+# ランタイムのバージョン管理（Terraform は tenv で管理）
+[tools]
+node = "26"      # 2026-10 から LTS
+pnpm = "12"
+python = "3.13"  # guardrail 用（distroless の python3-debian13 と揃える）

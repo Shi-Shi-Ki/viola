@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+.git
+.env
+.localstack
+terraform
+**/.venv
+**/__pycache__

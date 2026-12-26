@@ -1,0 +1,14 @@
+{
+  "name": "@viola/lambda-fetch-threads",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lambda: Slack API からスレッドを取得して raw/ に保存（VPC 外）",
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node26 --format=esm --outfile=dist/index.mjs --sourcemap --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@viola/shared": "workspace:*"
+  }
+}

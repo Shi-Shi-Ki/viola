@@ -1,0 +1,15 @@
+{
+  "name": "@viola/rag-api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "RAG 検索 API: 質問のベクトル化と pgvector 検索",
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node26 --format=esm --outfile=dist/index.mjs --sourcemap --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "dev": "tsx watch src/index.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@viola/shared": "workspace:*"
+  }
+}

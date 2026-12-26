@@ -1,0 +1,228 @@
+# viola: ミニAIプラットフォーム（ローカル開発用）
+#   docker compose up -d                 … アプリ・AI基盤・データ・LocalStack
+#   docker compose --profile obs up -d   … 上に加えて観測系
+# ポートはすべて 127.0.0.1 にだけ公開し、LAN からは届かないようにしている。
+
+name: viola
+
+# 自作コンテナに共通で付けるハードニング設定
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  tmpfs: [/tmp]
+
+x-otel-env: &otel-env
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+
+services:
+  # ---------- アプリケーション ----------
+  slack-bot:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: src/apps/slack-bot/Dockerfile
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: slack-bot
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN}
+      SLACK_APP_TOKEN: ${SLACK_APP_TOKEN}
+      LITELLM_BASE_URL: http://litellm:4000
+      LITELLM_API_KEY: ${SLACK_BOT_LITELLM_KEY}
+      RAG_API_URL: http://rag-api:8080
+      AWS_ENDPOINT_URL: http://localstack:4566
+    depends_on:
+      litellm:
+        condition: service_healthy
+      rag-api:
+        condition: service_started
+    networks: [backend, obs]
+    restart: unless-stopped
+
+  rag-api:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: src/apps/rag-api/Dockerfile
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: rag-api
+      PORT: '8080'
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/rag
+      LITELLM_BASE_URL: http://litellm:4000
+      LITELLM_API_KEY: ${RAG_API_LITELLM_KEY}
+    ports:
+      - 127.0.0.1:8080:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [backend, obs]
+    restart: unless-stopped
+
+  # ---------- AI基盤 ----------
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.115.0 # v1.111.0 以降は非 root（UID 65532）で動く
+    command: ['--config', '/app/config.yaml', '--port', '4000']
+    environment:
+      <<: *otel-env
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/litellm
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      AWS_REGION_NAME: ${AWS_REGION}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+    volumes:
+      - ./config/litellm/config.yaml:/app/config.yaml:ro
+    ports:
+      - 127.0.0.1:4000:4000 # 管理画面: http://localhost:4000/ui
+    extra_hosts:
+      - host.docker.internal:host-gateway # Mac 上の Ollama に届くようにする
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness')"
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [backend, obs]
+    restart: unless-stopped
+
+  # guardrail（Python、自作）: Dockerfile を作ったらコメントを外す
+  # guardrail:
+  #   <<: *hardening
+  #   build:
+  #     context: src/services/guardrail
+  #   environment:
+  #     <<: *otel-env
+  #     OTEL_SERVICE_NAME: guardrail
+  #   networks: [backend, obs]
+  #   restart: unless-stopped
+
+  # ---------- データ ----------
+  postgres:
+    image: pgvector/pgvector:pg18-trixie
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql # PostgreSQL 18 の公式イメージはこの階層にマウントする
+      - ./config/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - 127.0.0.1:5432:5432
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [backend]
+    restart: unless-stopped
+
+  redis:
+    image: redis:8.12-trixie
+    command: ['redis-server', '--requirepass', '${REDIS_PASSWORD}']
+    volumes:
+      - redis-data:/data
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    networks: [backend]
+    restart: unless-stopped
+
+  # ---------- AWS エミュレータ ----------
+  localstack:
+    image: localstack/localstack:2026.12
+    environment:
+      LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:?LOCALSTACK_AUTH_TOKEN を .env に設定してください}
+      # Lambda の実行コンテナをこのネットワークに参加させ、litellm などに名前で届くようにする
+      LAMBDA_DOCKER_NETWORK: viola-backend
+      PERSISTENCE: '1'
+    volumes:
+      - ./.localstack:/var/lib/localstack
+      # Lambda を別コンテナで起動するために必要（ホストの Docker を操作できる強い権限なので注意）
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - 127.0.0.1:4566:4566
+    networks: [backend]
+    restart: unless-stopped
+
+  # ---------- 観測（profile: obs）----------
+  otel-collector:
+    profiles: [obs]
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: ['--config=/etc/otelcol/config.yaml']
+    volumes:
+      - ./config/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    networks: [obs]
+    restart: unless-stopped
+
+  prometheus:
+    profiles: [obs]
+    image: prom/prometheus:v3.17.0-distroless
+    volumes:
+      - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - 127.0.0.1:9090:9090
+    security_opt: ['no-new-privileges:true']
+    networks: [obs]
+    restart: unless-stopped
+
+  loki:
+    profiles: [obs]
+    image: grafana/loki:3.6.24
+    volumes:
+      - loki-data:/loki
+    security_opt: ['no-new-privileges:true']
+    networks: [obs]
+    restart: unless-stopped
+
+  grafana:
+    profiles: [obs]
+    image: grafana/grafana:13.4.1-distroless
+    volumes:
+      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - 127.0.0.1:3001:3000 # Langfuse の 3000 番と重ならないようにずらしている
+    security_opt: ['no-new-privileges:true']
+    networks: [obs]
+    restart: unless-stopped
+
+  # Langfuse（web / worker / clickhouse）は構成が大きいので、公式の compose を
+  # config/langfuse/ に置き、下の include で読み込む想定（profile: obs を付ける）
+
+# include:
+#   - config/langfuse/docker-compose.yml
+
+networks:
+  backend:
+    name: viola-backend # LocalStack の LAMBDA_DOCKER_NETWORK と同じ名前に固定
+  obs:
+    name: viola-obs
+
+volumes:
+  postgres-data:
+  redis-data:
+  prometheus-data:
+  loki-data:
+  grafana-data:
