@@ -2,7 +2,7 @@
   "name": "viola",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.30.1",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": ">=26"
   },
@@ -11,6 +11,7 @@
     "typecheck": "pnpm -r typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "ps": "docker compose ps",
     "up": "docker compose up -d",
     "up:obs": "docker compose --profile obs up -d",
     "down": "docker compose --profile obs down"

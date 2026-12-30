@@ -4,8 +4,8 @@
 # --- build: 依存のインストールと esbuild での 1 ファイル化 ---
 FROM node:26-trixie-slim AS build
 WORKDIR /repo
-RUN npm install -g pnpm@12.30.1
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+RUN npm install -g pnpm@12.31.0
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
 COPY src/ src/
 RUN pnpm install --frozen-lockfile --filter @viola/slack-bot...
 RUN pnpm --filter @viola/slack-bot build
