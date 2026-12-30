@@ -29,24 +29,19 @@ resource "aws_iam_role_policy" "knowledge_raw_scheduler_policy" {
             "lambda:InvokeFunction",
           ],
           Effect   = "Allow",
-          Resource = aws_lambda_function.data_organize_function.arn,
+          Resource = aws_lambda_function.fetch_threads.arn,
         },
       ],
     }
   )
 }
 
-resource "aws_iam_role_policy_attachment" "knowledge_raw_scheduler_policy_attachment" {
-  role       = aws_iam_role.knowledge_raw_scheduler_role.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
-}
-
 resource "aws_scheduler_schedule_group" "knowledge_raw_scheduler_group" {
-  name = "${var.project_code}-knowledge-row-collect-group"
+  name = "${var.project_code}-knowledge-raw-collect-group"
 }
 
 resource "aws_scheduler_schedule" "knowledge_raw_scheduler" {
-  name       = "${var.project_code}-knowledge-row-collect-scheduler"
+  name       = "${var.project_code}-knowledge-raw-collect-scheduler"
   group_name = aws_scheduler_schedule_group.knowledge_raw_scheduler_group.name
 
   flexible_time_window {
@@ -54,11 +49,11 @@ resource "aws_scheduler_schedule" "knowledge_raw_scheduler" {
   }
 
   schedule_expression_timezone = "Asia/Tokyo"
-  schedule_expression          = "cron(* 1 * * ? *)" # （localstackでは動かないけど）例えば1時間おきにスレッド情報を取得
+  schedule_expression          = "cron(0 * * * ? *)" # 毎時 0 分にスレッド情報を取得（LocalStack では起動しない）
   state                        = "ENABLED"
 
   target {
-    arn      = aws_lambda_function.data_organize_function.arn
+    arn      = aws_lambda_function.fetch_threads.arn
     role_arn = aws_iam_role.knowledge_raw_scheduler_role.arn
 
     retry_policy {

@@ -2,12 +2,6 @@
 # (main) variables
 #
 
-variable "project_code" {
-  description = "project code"
-  type        = string
-  default     = "viola"
-}
-
 variable "aws_region" {
   description = "region"
   type        = string

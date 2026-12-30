@@ -111,7 +111,9 @@ resource "aws_vpc_security_group_egress_rule" "lambda_to_otel" {
 ### Output
 
 output "output_lambda_security_group_id" {
-  value = aws_security_group.viola_lambda_sg.id
+  description = "lambda security group id"
+  type        = string
+  value       = aws_security_group.viola_lambda_sg.id
 }
 
 output "output_vpc_id" {

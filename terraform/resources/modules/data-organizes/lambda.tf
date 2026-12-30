@@ -48,17 +48,18 @@ resource "aws_iam_role_policy" "this" {
   })
 }
 
-resource "aws_iam_role_policy_attachment" "basic_exec" {
+# VPC 内で動かすための権限（ネットワークインターフェースの作成など。ログの権限も含む）
+resource "aws_iam_role_policy_attachment" "vpc_access_exec" {
   role       = aws_iam_role.data_organize_worker_role.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
 }
 
 resource "aws_lambda_function" "data_organize_function" {
   function_name = "${var.project_code}-${var.function_name}"
   role          = aws_iam_role.data_organize_worker_role.arn
   runtime       = "nodejs26.x"
-  handler       = "main"
-  filename      = "function.zip" # todo
+  handler       = "index.handler"               # esbuild の出力 index.mjs の handler 関数
+  filename      = "${path.module}/function.zip" # todo: ビルドした zip に置き換える
   timeout       = var.function_timeout
   vpc_config { # idはvpc.tfで定義
     subnet_ids         = [var.private_subnet_id]

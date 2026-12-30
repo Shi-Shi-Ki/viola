@@ -1,5 +1,5 @@
 #
-# knowledge row data import setting
+# knowledge raw data import setting
 #
 
 module "knowledge" {

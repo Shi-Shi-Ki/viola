@@ -40,6 +40,7 @@ module "modules" {
 
   project_code                   = module.commons.output_project_code
   private_subnet_id              = module.resources.output_private_subnet_id
+  bucket_id                      = module.resources.output_s3_id
   bucket_arn                     = module.resources.output_s3_arn
   lambda_security_group_id       = module.resources.output_lambda_security_group_id
   dlq_alarm_notice_sns_topic_arn = module.resources.output_dlq_alarm_notice_sns_topic_arn
