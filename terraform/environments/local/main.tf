@@ -32,13 +32,16 @@ module "commons" {
 module "resources" {
   source = "../../resources"
 
+  environment  = "local"
   project_code = module.commons.output_project_code
 }
 
 module "modules" {
   source = "../../resources/modules"
 
+  environment                    = "local"
   project_code                   = module.commons.output_project_code
+  project_root_path              = module.commons.output_project_root_path
   private_subnet_id              = module.resources.output_private_subnet_id
   bucket_id                      = module.resources.output_s3_id
   bucket_arn                     = module.resources.output_s3_arn

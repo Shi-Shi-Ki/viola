@@ -2,6 +2,11 @@
 # Variables (resources)
 #
 
+variable "environment" {
+  description = "environment name (from main.tf)"
+  type        = string
+}
+
 variable "project_code" {
   description = "project code (from main.tf)"
   type        = string

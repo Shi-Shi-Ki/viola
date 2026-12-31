@@ -76,3 +76,38 @@ resource "aws_lambda_event_source_mapping" "sqs_trigger" {
 
   function_response_types = ["ReportBatchItemFailures"]
 }
+
+locals {
+  build_dir    = "${path.module}/.build/${var.function_name}"
+  layer_src    = "${local.build_dir}/layer"
+  package_name = "@viola/lambda-${var.function_name}"
+}
+
+resource "terraform_data" "prepare_layer" {
+  triggers_replace = {
+    package_json = filesha256("${var.project_root_path}/${var.source_path}/package.json")
+    lockfile     = filesha256("${var.project_root_path}/pnpm-lock.yaml")
+  }
+
+  provisioner "local-exec" {
+    working_dir = var.project_root_path
+    command     = <<-EOT
+      rm -rf "${abspath(local.layer_src)}"
+      pnpm --filter ${local.package_name} deploy --prod "${abspath(local.layer_src)}/nodejs"
+    EOT
+  }
+}
+
+data "archive_file" "layer_zip" {
+  type        = "zip"
+  source_dir  = local.layer_src
+  output_path = "${local.build_dir}/layer.zip"
+  depends_on  = [terraform_data.prepare_layer]
+}
+
+resource "aws_lambda_layer_version" "layer_version" {
+  layer_name          = "${var.project_code}-${var.function_name}-deps"
+  filename            = data.archive_file.layer_zip.output_path
+  source_code_hash    = data.archive_file.layer_zip.output_base64sha256
+  compatible_runtimes = ["nodejs26.x"]
+}

@@ -1,5 +1,5 @@
 # viola: ミニAIプラットフォーム（ローカル開発用）
-#   docker compose up -d                 … アプリ・AI基盤・データ・LocalStack
+#   docker compose up -d                 … アプリ・AI基盤・データ・Floci（AWS エミュレータ）
 #   docker compose --profile obs up -d   … 上に加えて観測系
 # ポートはすべて 127.0.0.1 にだけ公開し、LAN からは届かないようにしている。
 
@@ -30,7 +30,7 @@ services:
       LITELLM_BASE_URL: http://litellm:4000
       LITELLM_API_KEY: ${SLACK_BOT_LITELLM_KEY}
       RAG_API_URL: http://rag-api:8080
-      AWS_ENDPOINT_URL: http://localstack:4566
+      AWS_ENDPOINT_URL: http://floci:4566
     depends_on:
       litellm:
         condition: service_healthy
@@ -146,21 +146,46 @@ services:
     restart: unless-stopped
 
   # ---------- AWS エミュレータ ----------
-  localstack:
-    image: localstack/localstack:2026.12
+  # Floci（OSS・MIT、トークン不要）。LocalStack と同じ 4566 番で、AWS CLI / SDK / Terraform の設定はそのまま使える
+  floci:
+    image: floci/floci:2.8.0
     environment:
-      LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:?LOCALSTACK_AUTH_TOKEN を .env に設定してください}
+      # SQS のキュー URL などに埋め込むホスト名。サービス名と同じにして、他のコンテナから届くようにする
+      FLOCI_HOSTNAME: floci
+      FLOCI_DEFAULT_REGION: ap-northeast-1
       # Lambda の実行コンテナをこのネットワークに参加させ、litellm などに名前で届くようにする
-      LAMBDA_DOCKER_NETWORK: viola-backend
-      PERSISTENCE: '1'
+      FLOCI_SERVICES_LAMBDA_DOCKER_NETWORK: viola-backend
+      # 再起動してもデータを残す（標準は memory で、止めると消える）
+      FLOCI_STORAGE_MODE: persistent
+      FLOCI_STORAGE_PERSISTENT_PATH: /app/data
     volumes:
-      - ./.localstack:/var/lib/localstack
+      - floci-data:/app/data
       # Lambda を別コンテナで起動するために必要（ホストの Docker を操作できる強い権限なので注意）
       - /var/run/docker.sock:/var/run/docker.sock
     ports:
-      - 127.0.0.1:4566:4566
+      - 127.0.0.1:4566:4566 # 管理画面: http://localhost:4566/_floci/ui
+    security_opt: ['no-new-privileges:true']
+    # ヘルスチェックはイメージに組み込み済み（depends_on で service_healthy が使える）
     networks: [backend]
     restart: unless-stopped
+
+  # LocalStack（切り替え用に残している）。戻すときは floci をコメントアウトしてこちらを外し、
+  # .env の LOCALSTACK_AUTH_TOKEN と slack-bot の AWS_ENDPOINT_URL も戻す
+  # localstack:
+  #   image: localstack/localstack:2026.12
+  #   environment:
+  #     LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:?LOCALSTACK_AUTH_TOKEN を .env に設定してください}
+  #     # Lambda の実行コンテナをこのネットワークに参加させ、litellm などに名前で届くようにする
+  #     LAMBDA_DOCKER_NETWORK: viola-backend
+  #     PERSISTENCE: '1'
+  #   volumes:
+  #     - ./.localstack:/var/lib/localstack
+  #     # Lambda を別コンテナで起動するために必要（ホストの Docker を操作できる強い権限なので注意）
+  #     - /var/run/docker.sock:/var/run/docker.sock
+  #   ports:
+  #     - 127.0.0.1:4566:4566
+  #   networks: [backend]
+  #   restart: unless-stopped
 
   # ---------- 観測（profile: obs）----------
   otel-collector:
@@ -216,11 +241,12 @@ services:
 
 networks:
   backend:
-    name: viola-backend # LocalStack の LAMBDA_DOCKER_NETWORK と同じ名前に固定
+    name: viola-backend # Floci（LocalStack）の Lambda 用ネットワーク設定と同じ名前に固定
   obs:
     name: viola-obs
 
 volumes:
+  floci-data:
   postgres-data:
   redis-data:
   prometheus-data:

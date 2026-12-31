@@ -46,7 +46,7 @@
 - Lambda のランタイム: nodejs26.x
 - フォーマッタ: Prettier（`singleQuote`、`printWidth: 100`）。スペルチェック: cspell（`cspell.json` に例外の単語を追加する）
 - IaC: Terraform（CDK にはしない）
-- LocalStack: 無償の Hobby プラン。S3 / SQS / Lambda / EventBridge / IAM などの周辺部品と IaC の確認に使い、Docker と併用する。ECS・Bedrock は対象外
+- AWS エミュレータ: Floci（OSS・MIT、トークン不要、2026-12-31 に LocalStack Hobby から切り替え。Hobby では Lambda レイヤーが使えないため）。S3 / SQS / Lambda / EventBridge / IAM などの周辺部品と IaC の確認に使い、Docker と併用する。LocalStack は docker-compose.yml にコメントで残してあり、戻せるようにしておく。Floci 独自の機能には依存しない（標準の AWS SDK / Terraform のエンドポイント設定だけで使う）
 
 ## コンテナとセキュリティ
 
@@ -55,8 +55,8 @@
 - guardrail: `python:3.13-slim` を非 root で動かす（distroless には Tesseract が載せにくいため）
 - 自作コンテナには `read_only`・`cap_drop: [ALL]`・`no-new-privileges` を付ける
 - ポートは 127.0.0.1 にだけ公開する
-- 秘密情報はファイルに書かない。`.env`（Git 管理外）に置き、`.env.example` には空欄かダミー値だけを書く。LocalStack のトークンは本人が設定する
-- LocalStack への docker.sock のマウントは学習用として許容している（Phase 2 でソケットプロキシを試す候補）
+- 秘密情報はファイルに書かない。`.env`（Git 管理外）に置き、`.env.example` には空欄かダミー値だけを書く。LocalStack に戻す場合のトークンは本人が設定する
+- Floci（AWS エミュレータ）への docker.sock のマウントは学習用として許容している（Phase 2 でソケットプロキシを試す候補）
 
 ## リポジトリ
 

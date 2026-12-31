@@ -2,8 +2,18 @@
 # Variables (resources/modules)
 #
 
+variable "environment" {
+  description = "environment name (from main.tf)"
+  type        = string
+}
+
 variable "project_code" {
   description = "project code (from main.tf)"
+  type        = string
+}
+
+variable "project_root_path" {
+  description = "project root path (from main.tf)"
   type        = string
 }
 

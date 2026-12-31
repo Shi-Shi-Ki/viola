@@ -7,6 +7,7 @@
     "clickhouse",
     "distroless",
     "esbuild",
+    "floci",
     "healthcheck",
     "helpdesk",
     "hono",
