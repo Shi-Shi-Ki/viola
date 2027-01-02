@@ -1,0 +1,14 @@
+{
+  "name": "@viola/lambda-preprocess",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lambda①: raw/ → OCR・画像説明・マスク → processed/",
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node26 --format=esm --outfile=dist/index.mjs --sourcemap --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@viola/shared": "workspace:*"
+  }
+}

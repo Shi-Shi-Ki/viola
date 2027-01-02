@@ -1,0 +1,13 @@
+{
+  "name": "@viola/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "共通処理（LiteLLM・guardrail・S3 クライアント、ログ／トレース設定）",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  }
+}

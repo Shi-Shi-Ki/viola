@@ -1,0 +1,6 @@
+# ランタイムのバージョン管理（Terraform は tenv で管理）
+[tools]
+1password = "latest"
+node = "26"      # 2026-10 から LTS
+pnpm = "12.31.0"   # package.json の packageManager と必ず揃える
+python = "3.13"  # guardrail 用（python:3.13-slim と揃える）
