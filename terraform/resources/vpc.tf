@@ -4,6 +4,11 @@
 
 data "aws_region" "current" {}
 
+# 使える AZ を問い合わせて使う（実 AWS の東京は 1a・1c・1d、Floci は 1a・1b・1c を返すため、名前を直書きしない）
+data "aws_availability_zones" "available" {
+  state = "available"
+}
+
 resource "aws_vpc" "viola_vpc" {
   cidr_block           = "10.0.0.0/16"
   enable_dns_hostnames = true
@@ -13,13 +18,13 @@ resource "aws_vpc" "viola_vpc" {
 resource "aws_subnet" "viola_vpc_public_subnet" {
   vpc_id            = aws_vpc.viola_vpc.id
   cidr_block        = "10.0.1.0/24"
-  availability_zone = "ap-northeast-1a"
+  availability_zone = data.aws_availability_zones.available.names[0]
 }
 
 resource "aws_subnet" "viola_vpc_private_subnet" {
   vpc_id            = aws_vpc.viola_vpc.id
   cidr_block        = "10.0.10.0/24"
-  availability_zone = "ap-northeast-1d"
+  availability_zone = data.aws_availability_zones.available.names[1]
 }
 
 resource "aws_internet_gateway" "viola_vpc_igw" {

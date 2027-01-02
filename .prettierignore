@@ -2,3 +2,4 @@ pnpm-lock.yaml
 dist
 .localstack
 terraform/.terraform
+.build

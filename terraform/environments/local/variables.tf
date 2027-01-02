@@ -11,5 +11,5 @@ variable "aws_region" {
 variable "aws_profile" {
   description = "Terraform実行に使うAWS CLIプロファイル名（~/.aws/configのprofile名）"
   type        = string
-  default     = "localstack"
+  default     = "floci"
 }
